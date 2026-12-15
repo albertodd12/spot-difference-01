@@ -1,0 +1,107 @@
+// Starspot Mission — boot, input routing, capture states for screenshots.
+import { PANEL, LEVELS } from "./config.js";
+import { createState, startLevel, markFound, markWrong, requestHint, finishLevel, tickTimer, remaining } from "./state.js";
+import { hitTestDiff } from "./differences.js";
+import { renderFrame, burst, tickParticles } from "./render.js";
+import { sfx } from "./audio.js";
+
+const canvas = document.getElementById("game");
+const ctx = canvas.getContext("2d");
+const state = createState();
+startLevel(state, 0);
+let last = performance.now() / 1000;
+
+function now() { return performance.now() / 1000; }
+function panelAt(mx, my) {
+  for (const [panel, px] of [[0, PANEL.leftX], [1, PANEL.rightX]]) {
+    if (mx >= px && mx <= px + PANEL.w && my >= PANEL.y && my <= PANEL.y + PANEL.h) {
+      return { panel, x: mx - px, y: my - PANEL.y };
+    }
+  }
+  return null;
+}
+function tryMark(panel, x, y) {
+  if (state.screen !== "play") return;
+  const hit = hitTestDiff(state.spots, state.found, x, y);
+  if (hit >= 0) {
+    markFound(state, hit, now());
+    sfx.find(state.combo);
+    const s = state.spots[hit];
+    burst(state, PANEL.leftX + s.x, PANEL.y + s.y);
+    burst(state, PANEL.rightX + s.x, PANEL.y + s.y);
+    if (remaining(state) === 0) { finishLevel(state); sfx.win(); }
+  } else {
+    markWrong(state, x, y, panel, now());
+    sfx.wrong();
+    if (state.secondsLeft <= 0) { state.screen = "timeUp"; sfx.lose(); }
+  }
+}
+canvas.addEventListener("pointerdown", (e) => {
+  const rect = canvas.getBoundingClientRect();
+  const mx = (e.clientX - rect.left) * (1280 / rect.width);
+  const my = (e.clientY - rect.top) * (720 / rect.height);
+  const hit = panelAt(mx, my);
+  if (hit) { state.crosshair = hit; tryMark(hit.panel, hit.x, hit.y); }
+});
+window.addEventListener("keydown", (e) => {
+  const k = e.key.toLowerCase();
+  if (state.screen === "levelDone" && (k === "enter" || k === " ")) {
+    startLevel(state, state.levelIndex + 1); return;
+  }
+  if (state.screen === "results" && k === "enter") {
+    Object.assign(state, createState()); startLevel(state, 0); return;
+  }
+  if (k === "r") { state.score = state.levelScoreStart; startLevel(state, state.levelIndex); return; }
+  if (["1", "2", "3"].includes(k)) { startLevel(state, Number(k) - 1); return; }
+  if (state.screen !== "play") return;
+  if (k === "h") { if (requestHint(state, now())) sfx.hint(); return; }
+  state.crosshair = state.crosshair || { panel: 0, x: 300, y: 260 };
+  const step = e.shiftKey ? 60 : 18, ch = state.crosshair;
+  if (k === "arrowleft") ch.x = Math.max(0, ch.x - step);
+  if (k === "arrowright") ch.x = Math.min(PANEL.w, ch.x + step);
+  if (k === "arrowup") ch.y = Math.max(0, ch.y - step);
+  if (k === "arrowdown") ch.y = Math.min(PANEL.h, ch.y + step);
+  if (k === "tab") { ch.panel = 1 - ch.panel; e.preventDefault(); }
+  if (k === " " || k === "enter") { tryMark(ch.panel, ch.x, ch.y); e.preventDefault(); }
+});
+
+// Deterministic screenshot states: ?capture=1..4 (timer frozen).
+function applyCapture(n) {
+  state.capture = n;
+  const t = now();
+  if (n === 1) { // cover: 2 found, 3 left, urgent timer, crosshair on a live diff
+    startLevel(state, 0);
+    state.found = new Set([0, 2]); state.score = 1250; state.secondsLeft = 18;
+    state.crosshair = { panel: 1, x: 470, y: 368 };
+  } else if (n === 2) { // nearly done: 4 rings, 1 left
+    startLevel(state, 0);
+    state.found = new Set([0, 1, 2, 3]); state.score = 1680; state.secondsLeft = 38;
+    state.crosshair = { panel: 0, x: 196, y: 392 };
+  } else if (n === 3) { // undersea: hint ring + wrong toast
+    startLevel(state, 1);
+    state.found = new Set([0, 1, 4]); state.score = 2140; state.secondsLeft = 54;
+    state.hintsLeft = 2; state.hintSpot = 3; state.hintUntil = t + 999;
+    state.wrongMark = { x: 392, y: 238, panel: 1, until: t + 999 };
+    state.toast = { text: "-3s", sub: "NOT THERE", until: t + 999, good: false };
+  } else if (n === 4) { // results over the solved Mars pair
+    startLevel(state, 2);
+    state.found = new Set([0, 1, 2, 3, 4, 5, 6]);
+    state.score = 3420; state.secondsLeft = 47;
+    state.results = [
+      { stars: 3, score: 1180 }, { stars: 2, score: 1040 }, { stars: 3, score: 1200 },
+    ];
+    state.screen = "results";
+  }
+}
+const capture = Number(new URLSearchParams(location.search).get("capture") || 0);
+if (capture >= 1 && capture <= 4) applyCapture(capture);
+
+function loop() {
+  const t = now(), dt = Math.min(0.05, t - last);
+  last = t;
+  tickTimer(state, dt);
+  tickParticles(state, dt);
+  renderFrame(ctx, state, t);
+  requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
