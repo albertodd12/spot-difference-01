@@ -25,6 +25,26 @@ export const DIFF_SPOTS = {
     { x: 96, y: 64, r: 46, kind: "star cluster" },
   ],
 };
+// Extra differences unlocked by tier: index 0 joins at HARD, index 1 at
+// VERY HARD. HARD extras are medium-subtle; VERY HARD extras are small
+// hue/detail shifts that stay fair once pointed at.
+export const EXTRA_SPOTS = {
+  cockpit: [
+    { x: 356, y: 126, r: 42, kind: "comet missing" },
+    { x: 300, y: 330, r: 34, kind: "button hue shift" },
+  ],
+  undersea: [
+    { x: 64, y: 128, r: 40, kind: "jellyfish missing" },
+    { x: 392, y: 150, r: 36, kind: "small fish missing" },
+  ],
+  mars: [
+    { x: 356, y: 470, r: 36, kind: "path light off" },
+    { x: 566, y: 428, r: 34, kind: "dome flower hue" },
+  ],
+};
+export function spotsFor(scene, tier) {
+  return DIFF_SPOTS[scene].concat(EXTRA_SPOTS[scene].slice(0, tier));
+}
 export function hitTestDiff(spots, found, px, py) {
   for (let i = 0; i < spots.length; i++) {
     if (found.has(i)) continue;

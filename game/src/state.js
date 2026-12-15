@@ -1,7 +1,7 @@
 // Game state: level progress, score, combo, FEVER meter, chain lightning,
 // power-ups, timer, hints, mission stats, results.
-import { LEVELS, SCORING, FEVER, POWERUPS, CHAIN, starsFor } from "./config.js";
-import { DIFF_SPOTS } from "./differences.js";
+import { LEVELS, TIERS, SCORING, FEVER, POWERUPS, CHAIN, starsFor } from "./config.js";
+import { spotsFor } from "./differences.js";
 
 export function createState() {
   return {
@@ -17,9 +17,9 @@ export function startLevel(state, index) {
   state.levelIndex = index;
   state.screen = "play";
   state.found = new Set();
-  state.spots = DIFF_SPOTS[level.scene];
+  state.spots = spotsFor(level.scene, level.tier);
   state.secondsLeft = level.seconds;
-  state.hintsLeft = level.hints;
+  state.hintsLeft = TIERS[level.tier].hints;
   state.hintsUsed = 0;
   state.mistakes = 0;
   state.combo = 0;
@@ -35,7 +35,7 @@ export function startLevel(state, index) {
   state.lastFindAt = -99;
   state.lastFindSpot = -1;
   state.arcs = [];
-  state.powerups = { freeze: 1, radar: 1, x2: 1 };
+  state.powerups = { ...TIERS[level.tier].charges };
   state.freezeUntil = 0;
   state.x2Until = 0;
   state.radarSpot = -1;
@@ -63,7 +63,7 @@ export function markFound(state, spotIndex, now) {
   state.lastFindAt = now;
   state.lastFindSpot = spotIndex;
   const mult = scoreMultiplier(state, now);
-  const gained = (SCORING.find + (state.combo - 1) * SCORING.comboStep + chainBonus) * mult;
+  const gained = (TIERS[LEVELS[state.levelIndex].tier].find + (state.combo - 1) * SCORING.comboStep + chainBonus) * mult;
   state.score += gained;
   // FEVER: finds charge the meter; while fever burns, finds buy back time
   let feverStarted = false;
@@ -82,22 +82,23 @@ export function markFound(state, spotIndex, now) {
   return { gained, feverStarted, chained: chainBonus > 0 };
 }
 export function markWrong(state, px, py, panel, now) {
+  const tier = TIERS[LEVELS[state.levelIndex].tier];
   state.mistakes += 1;
   state.totalWrong += 1;
   state.combo = 0;
   state.chain = 0;
   state.lastFindAt = -99;
   state.fever = Math.max(0, state.fever - 25);
-  state.secondsLeft = Math.max(0, state.secondsLeft - SCORING.wrongTime);
-  state.score = Math.max(0, state.score - SCORING.wrongScore);
+  state.secondsLeft = Math.max(0, state.secondsLeft - tier.wrongTime);
+  state.score = Math.max(0, state.score - tier.wrongScore);
   state.wrongMark = { x: px, y: py, panel, until: now + 0.9 };
-  state.toast = { text: `MISS -${SCORING.wrongTime}s`, sub: "NOT THERE", until: now + 1.1, good: false };
+  state.toast = { text: `MISS -${tier.wrongTime}s`, sub: "NOT THERE", until: now + 1.1, good: false };
 }
 export function requestHint(state, now) {
   if (state.hintsLeft <= 0 || remaining(state) === 0) return false;
   const open = state.spots.map((s, i) => i).filter((i) => !state.found.has(i));
   state.hintSpot = open[Math.floor(Math.random() * open.length)];
-  state.hintUntil = now + 2;
+  state.hintUntil = now + TIERS[LEVELS[state.levelIndex].tier].hintSeconds;
   state.hintsLeft -= 1;
   state.hintsUsed += 1;
   state.score = Math.max(0, state.score - SCORING.hintCost);

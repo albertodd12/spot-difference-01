@@ -1,5 +1,5 @@
 // Rendering: HUD, twin panels, markers, hint ring, crosshair, overlays.
-import { PANEL, LEVELS, computeRank } from "./config.js";
+import { PANEL, LEVELS, TIERS, computeRank } from "./config.js";
 import { feverActive } from "./state.js";
 import { PAINTERS } from "./scenes.js";
 import { remaining } from "./state.js";
@@ -40,7 +40,7 @@ function drawPanels(c, state, now) {
     c.save();
     rr(c, px, PANEL.y, PANEL.w, PANEL.h, 22); c.clip();
     c.translate(px, PANEL.y);
-    paint(c, panel === 1);
+    paint(c, panel === 1, level.tier);
     c.restore();
     rr(c, px, PANEL.y, PANEL.w, PANEL.h, 22);
     c.lineWidth = 5; c.strokeStyle = "#46539c"; c.stroke();
@@ -68,7 +68,7 @@ function drawMarkers(c, state, px, now) {
     c.lineWidth = 13; c.strokeStyle = "rgba(20,16,0,0.85)"; c.stroke();
     c.beginPath(); c.arc(x, y, s.r, 0, 7);
     c.lineWidth = 8; c.strokeStyle = "#ffd60a"; c.stroke();
-    const bx = x + s.r * 0.72, by = y - s.r * 0.72;
+    const bx = x + (s.x > 520 ? -s.r * 0.72 : s.r * 0.72), by = y - s.r * 0.72;
     c.beginPath(); c.arc(bx, by, 19, 0, 7); c.fillStyle = "#ffd60a"; c.fill();
     c.lineWidth = 4; c.strokeStyle = "#141000"; c.stroke();
     text(c, String(n), bx, by + 1, 24, "#141000");
@@ -105,7 +105,9 @@ function drawCrosshair(c, state) {
 }
 
 function drawHUD(c, state, now) {
-  const level = LEVELS[state.levelIndex];
+  const level = LEVELS[state.levelIndex], tier = TIERS[level.tier];
+  // tier color bar across the very top: readable even at 300px
+  c.fillStyle = tier.color; c.fillRect(0, 0, 1280, 7);
   const left = remaining(state);
   text(c, "STARSPOT MISSION", 24, 30, 25, "#93a5e8", "left");
   text(c, `SCORE ${state.score.toLocaleString("en-US")}`, 24, 68, 34, "#ffffff", "left");
@@ -122,8 +124,15 @@ function drawHUD(c, state, now) {
   const urgent = secs <= 20 && state.screen === "play";
   const tcol = urgent ? (Math.floor(now * 2) % 2 ? "#ff5964" : "#ffb3ba") : "#ffffff";
   text(c, `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, "0")}`, 1256, 40, 52, tcol, "right");
-  rr(c, 1010, 62, 246, 34, 17); c.fillStyle = "#2a3568"; c.fill();
-  text(c, `LEVEL ${level.id}/3 · ${level.name}`, 1133, 80, 19, "#dfe7ff");
+  // tier badge: LV n/9 + difficulty name + diamonds, tier-colored
+  rr(c, 946, 56, 310, 40, 20); c.fillStyle = tier.color; c.fill();
+  c.lineWidth = 3; c.strokeStyle = "rgba(5,8,24,0.6)"; c.stroke();
+  for (let i = 0; i < 3; i++) {
+    const dx = 972 + i * 22, dy = 76;
+    c.beginPath(); c.moveTo(dx, dy - 9); c.lineTo(dx + 8, dy); c.lineTo(dx, dy + 9); c.lineTo(dx - 8, dy);
+    c.closePath(); c.fillStyle = i < tier.diamonds ? tier.dark : "rgba(5,8,24,0.25)"; c.fill();
+  }
+  text(c, `LV ${level.id}/9 ${tier.name}`, 1146, 77, tier.name.length > 4 ? 22 : 26, tier.dark);
   // timer bar under HUD
   const frac = Math.max(0, state.secondsLeft / level.seconds);
   rr(c, 24, 94, 1232, 6, 3); c.fillStyle = "rgba(255,255,255,0.14)"; c.fill();
@@ -186,11 +195,14 @@ export function drawStars(c, x, y, count, size = 30) {
 function drawLevelDone(c, state) {
   const r = state.results[state.levelIndex], level = LEVELS[state.levelIndex];
   overlayCard(c, 560, 380);
-  text(c, `LEVEL ${level.id} CLEAR!`, 640, 248, 48, "#ffffff");
+  text(c, `LEVEL ${level.id} CLEAR!`, 640, 238, 48, "#ffffff");
+  text(c, `${TIERS[level.tier].name} · ${level.name}`, 640, 278, 24, TIERS[level.tier].color);
   drawStars(c, 640, 316, r.stars, 34);
   text(c, r.perfect ? "PERFECT +150" : `TIME BONUS +${r.timeBonus}`, 640, 382, 27, "#7bf1c0");
   text(c, `SCORE ${state.score.toLocaleString("en-US")}`, 640, 428, 34, "#ffd60a");
-  text(c, "ENTER — next level", 640, 486, 24, "#dfe7ff", "center", "600");
+  const next = LEVELS[state.levelIndex + 1];
+  const unlock = next && next.tier > level.tier ? `ENTER — unlock ${TIERS[next.tier].name}!` : "ENTER — next level";
+  text(c, unlock, 640, 486, 24, "#dfe7ff", "center", "600");
 }
 function drawTimeUp(c, state) {
   overlayCard(c, 560, 340);
@@ -203,21 +215,23 @@ function drawResults(c, state) {
   c.fillStyle = "rgba(5,8,24,0.38)"; c.fillRect(0, 0, 1280, 720);
   rr(c, 190, 424, 900, 252, 28); c.fillStyle = "rgba(22,28,66,0.97)"; c.fill();
   c.lineWidth = 4; c.strokeStyle = "#ffd60a"; c.stroke();
-  text(c, "MISSION COMPLETE!", 640, 458, 42, "#ffffff");
-  text(c, computeRank(state.score), 640, 500, 40, "#ffd60a");
-  let x = 300;
-  LEVELS.forEach((level, i) => {
-    const r = state.results[i] || { stars: 0, score: 0 };
-    text(c, `L${level.id} ${level.name}`, x, 538, 21, "#dfe7ff");
-    drawStars(c, x, 572, r.stars, 16);
-    text(c, `+${r.score.toLocaleString("en-US")}`, x, 606, 24, "#ffd60a");
-    x += 340;
+  text(c, "MISSION COMPLETE! 63/63 FOUND", 640, 456, 40, "#ffffff");
+  text(c, computeRank(state.score), 640, 496, 38, "#ffd60a");
+  TIERS.forEach((tier, t) => {
+    const y = 532 + t * 34;
+    rr(c, 232, y - 15, 150, 30, 15); c.fillStyle = tier.color; c.fill();
+    text(c, tier.name, 307, y + 1, 19, tier.dark);
+    for (let i = 0; i < 3; i++) {
+      const r = state.results[t * 3 + i] || { stars: 0, score: 0 };
+      drawStars(c, 470 + i * 190, y, r.stars, 13);
+      text(c, `+${r.score.toLocaleString("en-US")}`, 545 + i * 190, y + 1, 21, "#ffd60a", "left");
+    }
   });
   const acc = state.totalFinds + state.totalWrong > 0
     ? Math.round(100 * state.totalFinds / (state.totalFinds + state.totalWrong)) : 100;
-  text(c, `TOTAL ${state.score.toLocaleString("en-US")}`, 430, 650, 36, "#ffd60a");
-  text(c, `BEST CHAIN x${Math.max(1, state.bestChain)}`, 700, 650, 24, "#7bf1c0");
-  text(c, `ACCURACY ${acc}%`, 920, 650, 24, "#7bf1c0");
+  text(c, `TOTAL ${state.score.toLocaleString("en-US")}`, 400, 652, 34, "#ffd60a");
+  text(c, `BEST CHAIN x${Math.max(1, state.bestChain)}`, 680, 652, 23, "#7bf1c0");
+  text(c, `ACCURACY ${acc}%`, 900, 652, 23, "#7bf1c0");
 }
 // FEVER overdrive meter: vertical bar hugging the left panel edge.
 function drawFeverMeter(c, state, now) {
