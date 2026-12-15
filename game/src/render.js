@@ -132,7 +132,6 @@ function drawLegend(c, state) {
     text(c, label, x + kw + 11, 673, 22, "#dfe7ff", "left", "600");
     x += kw + 11 + label.length * 12 + 30;
   }
-  text(c, "WRONG -3s", 1244, 673, 22, "#ff8fa3", "right");
 }
 
 function drawToast(c, toast) {
