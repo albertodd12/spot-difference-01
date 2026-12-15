@@ -11,6 +11,8 @@ function star4(c, x, y, r, fill) {
 }
 function vgrad(c, y0, y1, a, b) { const g = c.createLinearGradient(0, y0, 0, y1); g.addColorStop(0, a); g.addColorStop(1, b); return g; }
 function shadow(c, x, y, rx, ry) { ell(c, x, y, rx, ry, "rgba(0,0,0,0.25)"); }
+function nebula(c, x, y, r, col) { const g = c.createRadialGradient(x, y, 4, x, y, r); g.addColorStop(0, col); g.addColorStop(1, "rgba(0,0,0,0)"); c.fillStyle = g; c.beginPath(); c.arc(x, y, r, 0, 7); c.fill(); }
+function speckles(c, pts, col, r = 3) { for (const [x, y] of pts) circ(c, x, y, r, col); }
 const STARS = [[40,40],[90,90],[210,36],[260,80],[330,44],[400,96],[455,40],[560,120],[30,170],[570,190],[240,150],[380,170]];
 
 export function drawCockpit(c, changed) {
@@ -18,9 +20,23 @@ export function drawCockpit(c, changed) {
   // window with space
   rr(c, 36, 28, 528, 238, 90); c.fillStyle = vgrad(c, 28, 266, "#060a24", "#14205c"); c.fill();
   c.save(); rr(c, 36, 28, 528, 238, 90); c.clip();
+  nebula(c, 330, 120, 150, "rgba(124,58,237,0.35)"); nebula(c, 470, 210, 110, "rgba(14,165,233,0.28)"); nebula(c, 120, 220, 90, "rgba(236,72,153,0.22)");
   for (const [x, y] of STARS) star4(c, x, y, 5, "#cfe4ff");
+  speckles(c, [[70,200],[180,60],[250,210],[350,180],[430,60],[540,160],[90,140],[300,130],[480,120]], "rgba(220,235,255,0.8)", 2.4);
+  // comet with trail + tiny satellite filling the window middle
+  c.beginPath(); c.moveTo(238, 196); c.quadraticCurveTo(300, 168, 352, 128); c.lineWidth = 5; c.lineCap = "round"; c.strokeStyle = "rgba(160,230,255,0.55)"; c.stroke();
+  circ(c, 356, 126, 8, "#e0f7ff"); circ(c, 356, 126, 15, "rgba(160,230,255,0.25)");
+  c.save(); c.translate(472, 222); c.rotate(-0.4);
+  rr(c, -14, -9, 28, 18, 4); c.fillStyle = "#c7d2fe"; c.fill();
+  rr(c, -52, -7, 34, 14, 3); c.fillStyle = "#38bdf8"; c.fill();
+  rr(c, 18, -7, 34, 14, 3); c.fillStyle = "#38bdf8"; c.fill();
+  circ(c, 0, 0, 5, "#ffd166"); c.restore();
   // planet with ring (diff 0: ring missing)
-  circ(c, 150, 128, 46, "#e8875a"); circ(c, 134, 112, 12, "#f4a97e"); circ(c, 166, 146, 9, "#d9734a");
+  circ(c, 150, 128, 46, "#e8875a");
+  c.save(); c.beginPath(); c.arc(150, 128, 46, 0, 7); c.clip();
+  ell(c, 150, 106, 48, 10, "rgba(255,205,160,0.65)"); ell(c, 150, 132, 48, 9, "rgba(190,90,50,0.55)"); ell(c, 150, 154, 48, 10, "rgba(255,180,130,0.5)");
+  ell(c, 178, 128, 26, 46, "rgba(90,30,60,0.35)"); c.restore();
+  circ(c, 134, 112, 12, "#f4a97e"); circ(c, 166, 146, 9, "#d9734a");
   if (!changed) { c.beginPath(); c.ellipse(150, 136, 74, 18, -0.32, 0, 7); c.lineWidth = 9; c.strokeStyle = "#ffd166"; c.stroke(); }
   // moon + rocket outside
   circ(c, 300, 74, 20, "#e8ecf7"); circ(c, 292, 68, 5, "#c6cde0"); circ(c, 308, 82, 4, "#c6cde0");
@@ -32,6 +48,8 @@ export function drawCockpit(c, changed) {
   // star cluster (diff 3: 4 stars -> 2)
   const cluster = changed ? [[512, 58], [540, 84]] : [[500, 52], [528, 44], [512, 82], [544, 76]];
   for (const [x, y] of cluster) star4(c, x, y, 11, "#ffe66d");
+  c.beginPath(); c.moveTo(90, 266); c.lineTo(250, 28); c.lineTo(330, 28); c.lineTo(170, 266); c.closePath();
+  c.fillStyle = "rgba(190,225,255,0.07)"; c.fill();
   c.restore();
   rr(c, 36, 28, 528, 238, 90); c.lineWidth = 10; c.strokeStyle = "#3d4a8a"; c.stroke();
   for (let i = 0; i < 8; i++) circ(c, 70 + i * 66, 34, 4, "#93a5e8");
@@ -62,8 +80,16 @@ export function drawCockpit(c, changed) {
     rr(c, x - 6, 436, 12, 52, 6); c.fillStyle = "#93a5e8"; c.fill();
     circ(c, x, 430, 13, x === 520 ? "#ffb703" : "#ef476f");
   }
-  // astronaut cat (diff 4: chest patch stripes 3 -> 1)
-  drawAstroCat(c, 118, 402, changed);
+  // dashboard density: warning stripe, speaker grille, hanging cable, seat
+  rr(c, 20, 492, 560, 12, 6); c.fillStyle = "#141b42"; c.fill();
+  for (let i = 0; i < 14; i++) { c.save(); rr(c, 20, 492, 560, 12, 6); c.clip(); c.translate(36 + i * 40, 498); c.rotate(0.6); c.fillStyle = i % 2 ? "#ffd166" : "#141b42"; c.fillRect(-12, -9, 24, 18); c.restore(); }
+  speckles(c, [[452,452],[468,452],[484,452],[452,466],[468,466],[484,466]], "rgba(10,14,38,0.7)", 4);
+  c.beginPath(); c.moveTo(560, 282); c.quadraticCurveTo(520, 340, 556, 392); c.lineWidth = 5; c.strokeStyle = "#57c7e3"; c.stroke();
+  rr(c, 58, 330, 120, 160, 34); c.fillStyle = "#3b2d63"; c.fill();
+  rr(c, 70, 342, 96, 136, 28); c.fillStyle = "#4c3a7d"; c.fill();
+  // astronaut cat (diff 4: chest patch stripes 3 -> 1), focal character scaled up
+  c.save(); c.translate(118, 402); c.scale(1.16, 1.16); c.translate(-118, -402);
+  drawAstroCat(c, 118, 402, changed); c.restore();
   // sticky notes + mug
   rr(c, 30, 296, 40, 40, 4); c.fillStyle = "#ffe66d"; c.fill();
   rr(c, 30, 344, 40, 40, 4); c.fillStyle = "#ffb3c6"; c.fill();
@@ -124,6 +150,21 @@ export function drawUndersea(c, changed) {
     c.beginPath(); c.moveTo(60 + i * 120, 0); c.lineTo(110 + i * 120, 0); c.lineTo(60 + i * 120, 300); c.lineTo(10 + i * 120, 300);
     c.fillStyle = "rgba(160,230,255,0.07)"; c.fill();
   }
+  // background rock silhouettes + plankton + jellyfish
+  c.beginPath(); c.moveTo(0, 520); c.lineTo(0, 330); c.quadraticCurveTo(70, 280, 120, 360); c.quadraticCurveTo(150, 440, 110, 520); c.closePath();
+  c.fillStyle = "rgba(4,40,60,0.55)"; c.fill();
+  c.beginPath(); c.moveTo(600, 520); c.lineTo(600, 300); c.quadraticCurveTo(530, 260, 500, 350); c.quadraticCurveTo(480, 450, 520, 520); c.closePath();
+  c.fillStyle = "rgba(4,40,60,0.45)"; c.fill();
+  speckles(c, [[60,90],[150,60],[240,200],[420,180],[520,240],[90,330],[470,320],[200,300],[560,120],[330,60]], "rgba(200,245,255,0.55)", 2.6);
+  for (const [jx, jy, js] of [[516, 150, 1], [64, 120, 0.7]]) {
+    c.save(); c.translate(jx, jy); c.scale(js, js);
+    c.beginPath(); c.arc(0, 0, 26, Math.PI, 0); c.fillStyle = "rgba(244,160,220,0.75)"; c.fill();
+    c.lineCap = "round";
+    for (const dx of [-18, -6, 6, 18]) { c.beginPath(); c.moveTo(dx, 2); c.quadraticCurveTo(dx - 8, 26, dx + 4, 48); c.lineWidth = 5; c.strokeStyle = "rgba(244,160,220,0.65)"; c.stroke(); }
+    circ(c, -8, -12, 4, "rgba(255,255,255,0.8)"); c.restore();
+  }
+  // small background fish school
+  for (const [fx, fy] of [[210, 84], [244, 70], [392, 150], [424, 132], [150, 250]]) drawFish(c, fx, fy, 0.42, "rgba(140,220,240,0.75)");
   // sandy floor
   c.beginPath(); c.moveTo(0, 452);
   for (let x = 0; x <= 600; x += 60) c.quadraticCurveTo(x + 30, 436 + (x % 120 === 0 ? 0 : 14), x + 60, 452);
@@ -150,7 +191,13 @@ export function drawUndersea(c, changed) {
     circ(c, x - r * 0.35, y - r * 0.35, r * 0.25, "rgba(255,255,255,0.85)");
   }
   // diver with lamp (diff 3: lamp glow off)
-  drawDiver(c, 104, 300, changed);
+  c.save(); c.translate(104, 300); c.scale(1.14, 1.14); c.translate(-104, -300);
+  drawDiver(c, 104, 300, changed); c.restore();
+  // anemone tufts on the floor
+  for (const [ax, acol] of [[240, "#ff8fab"], [392, "#c77dff"], [60, "#ffb703"]]) {
+    c.lineCap = "round";
+    for (let i = -3; i <= 3; i++) { c.beginPath(); c.moveTo(ax + i * 7, 486); c.quadraticCurveTo(ax + i * 10, 462, ax + i * 13, 448); c.lineWidth = 6; c.strokeStyle = acol; c.stroke(); circ(c, ax + i * 13, 448, 4.5, acol); }
+  }
   // coral (diff 1: pink -> purple) + seaweed
   drawCoral(c, 446, 478, changed ? "#9d4edd" : "#ff5d8f");
   drawCoral(c, 210, 486, "#ff8c42");
@@ -230,6 +277,14 @@ export function drawMars(c, changed) {
   // moons (diff 1: small moon missing)
   circ(c, 428, 78, 34, "#f4e9d8"); circ(c, 416, 66, 7, "#d9c9ae"); circ(c, 442, 92, 5, "#d9c9ae");
   if (!changed) { circ(c, 502, 58, 17, "#e8dcc4"); circ(c, 496, 52, 4, "#cbb894"); }
+  // Earth in the sky + distant skyline silhouettes with lit windows
+  circ(c, 196, 70, 22, "#3a86ff"); ell(c, 188, 62, 12, 8, "#2fbf71", -0.4); ell(c, 206, 80, 10, 7, "#2fbf71", 0.3);
+  c.beginPath(); c.arc(196, 70, 22, 0, 7); c.lineWidth = 3; c.strokeStyle = "rgba(190,225,255,0.8)"; c.stroke();
+  for (const [bx, bw, bh] of [[16, 54, 150], [216, 44, 110], [404, 58, 140], [540, 48, 120]]) {
+    rr(c, bx, 330 - bh, bw, bh, 8); c.fillStyle = "rgba(30,16,64,0.85)"; c.fill();
+    for (let wy = 330 - bh + 16; wy < 316; wy += 24) for (let wx = bx + 10; wx < bx + bw - 8; wx += 18)
+      if ((wx + wy) % 3 !== 0) { rr(c, wx, wy, 9, 12, 2); c.fillStyle = "rgba(255,214,120,0.6)"; c.fill(); }
+  }
   // mountains + ground
   c.beginPath(); c.moveTo(0, 330); c.lineTo(90, 238); c.lineTo(180, 330); c.lineTo(300, 252); c.lineTo(420, 330); c.lineTo(510, 262); c.lineTo(600, 330);
   c.lineTo(600, 520); c.lineTo(0, 520); c.fillStyle = "#8a3b2e"; c.fill();
@@ -289,6 +344,12 @@ export function drawMars(c, changed) {
     circ(c, wx, 478, 21, "#333a55"); circ(c, wx, 478, 10, "#93a5e8");
   }
   rr(c, 404, 438, 136, 10, 5); c.fillStyle = "#ffd166"; c.fill();
+  // path lights + dust drifts + small second dome
+  for (const [lx, ly] of [[250, 452], [356, 470], [452, 452]]) { circ(c, lx, ly, 16, "rgba(255,220,130,0.28)"); circ(c, lx, ly, 6, "#ffe9a8"); rr(c, lx - 2, ly + 4, 4, 16, 2); c.fillStyle = "#6b4a3a"; c.fill(); }
+  ell(c, 320, 512, 90, 10, "rgba(230,160,110,0.35)"); ell(c, 90, 506, 70, 9, "rgba(230,160,110,0.3)");
+  c.beginPath(); c.arc(566, 452, 40, Math.PI, 0); c.fillStyle = "rgba(170,225,255,0.28)"; c.fill();
+  c.lineWidth = 4; c.strokeStyle = "#cfeaff"; c.stroke();
+  circ(c, 566, 428, 9, "#ff5d8f"); ell(c, 552, 440, 11, 6, "#2fbf71", -0.6); ell(c, 580, 440, 11, 6, "#2fbf71", 0.6);
   // astronaut silhouette + crates
   circ(c, 286, 438, 17, "#eef2ff"); rr(c, 270, 452, 32, 42, 13); c.fillStyle = "#eef2ff"; c.fill();
   circ(c, 286, 438, 11, "#57c7e3");

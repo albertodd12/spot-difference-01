@@ -6,6 +6,7 @@ import { remaining } from "./state.js";
 function rr(c, x, y, w, h, r) { c.beginPath(); c.roundRect(x, y, w, h, r); }
 function text(c, s, x, y, size, color, align = "center", weight = "bold") {
   c.font = `${weight} ${size}px system-ui, sans-serif`;
+  c.shadowColor = "rgba(5,8,24,0.55)"; c.shadowBlur = 3; c.shadowOffsetY = 2;
   c.textAlign = align; c.textBaseline = "middle"; c.fillStyle = color;
   c.fillText(s, x, y);
 }
@@ -18,6 +19,8 @@ export function renderFrame(c, state, now) {
   drawHUD(c, state, now);
   drawLegend(c, state);
   if (state.toast && now < state.toast.until) drawToast(c, state.toast);
+  if (state.popup && (state.capture || (state.toast && state.toast.good && now < state.toast.until))) drawScorePopup(c, state.popup);
+  if (state.combo >= 2 && state.screen === "play") drawComboPill(c, state.combo);
   if (state.screen === "levelDone") drawLevelDone(c, state);
   if (state.screen === "timeUp") drawTimeUp(c, state);
   if (state.screen === "results") drawResults(c, state);
@@ -52,6 +55,8 @@ function drawMarkers(c, state, px, now) {
   for (const i of [...state.found].sort((a, b) => a - b)) {
     n += 1;
     const s = state.spots[i], x = px + s.x, y = PANEL.y + s.y;
+    c.beginPath(); c.arc(x, y, s.r + 7, 0, 7);
+    c.lineWidth = 10; c.strokeStyle = "rgba(255,214,10,0.28)"; c.stroke();
     c.beginPath(); c.arc(x, y, s.r, 0, 7);
     c.lineWidth = 13; c.strokeStyle = "rgba(20,16,0,0.85)"; c.stroke();
     c.beginPath(); c.arc(x, y, s.r, 0, 7);
@@ -134,6 +139,18 @@ function drawLegend(c, state) {
   }
 }
 
+function drawScorePopup(c, popup) {
+  c.save();
+  c.shadowColor = "rgba(0,0,0,0.65)"; c.shadowBlur = 10; c.shadowOffsetY = 4;
+  text(c, popup.text, popup.x, popup.y, 52, "#ffd60a");
+  text(c, popup.sub, popup.x, popup.y + 42, 30, "#ffffff");
+  c.restore();
+}
+function drawComboPill(c, combo) {
+  rr(c, 836, 16, 150, 46, 23); c.fillStyle = "#ef476f"; c.fill();
+  c.lineWidth = 3; c.strokeStyle = "#ffd60a"; c.stroke();
+  text(c, `COMBO x${combo}`, 911, 40, 26, "#ffffff");
+}
 function drawToast(c, toast) {
   rr(c, 540, 640 - 86, 200, 66, 16);
   c.fillStyle = toast.good ? "rgba(6,120,80,0.92)" : "rgba(160,20,50,0.92)"; c.fill();
@@ -175,18 +192,20 @@ function drawTimeUp(c, state) {
   text(c, "R — try again", 640, 410, 26, "#dfe7ff", "center", "600");
 }
 function drawResults(c, state) {
-  overlayCard(c, 640, 470);
-  text(c, "MISSION COMPLETE!", 640, 168, 50, "#ffffff");
-  let y = 238;
+  // Bottom sheet: the solved pair stays visible above it.
+  c.fillStyle = "rgba(5,8,24,0.38)"; c.fillRect(0, 0, 1280, 720);
+  rr(c, 190, 446, 900, 230, 28); c.fillStyle = "rgba(22,28,66,0.97)"; c.fill();
+  c.lineWidth = 4; c.strokeStyle = "#ffd60a"; c.stroke();
+  text(c, "MISSION COMPLETE!", 640, 486, 44, "#ffffff");
+  let x = 300;
   LEVELS.forEach((level, i) => {
     const r = state.results[i] || { stars: 0, score: 0 };
-    text(c, `L${level.id} ${level.name}`, 400, y, 25, "#dfe7ff", "left");
-    drawStars(c, 756, y, r.stars, 17);
-    text(c, `+${r.score}`, 928, y, 25, "#ffd60a", "right");
-    y += 58;
+    text(c, `L${level.id} ${level.name}`, x, 540, 21, "#dfe7ff");
+    drawStars(c, x, 578, r.stars, 16);
+    text(c, `+${r.score.toLocaleString("en-US")}`, x, 616, 24, "#ffd60a");
+    x += 340;
   });
-  text(c, `TOTAL ${state.score.toLocaleString("en-US")}`, 640, y + 26, 46, "#ffd60a");
-  text(c, "ENTER — play again", 640, y + 86, 24, "#dfe7ff", "center", "600");
+  text(c, `TOTAL ${state.score.toLocaleString("en-US")}`, 640, 654, 38, "#ffd60a");
 }
 function drawParticles(c, state) {
   for (const p of state.particles) {
