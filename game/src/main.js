@@ -1,8 +1,8 @@
 // Starspot Mission — boot, input routing, capture states for screenshots.
 import { PANEL, LEVELS } from "./config.js";
-import { createState, startLevel, markFound, markWrong, requestHint, finishLevel, tickTimer, remaining } from "./state.js";
+import { createState, startLevel, markFound, markWrong, requestHint, usePowerUp, finishLevel, tickTimer, remaining } from "./state.js";
 import { hitTestDiff } from "./differences.js";
-import { renderFrame, burst, tickParticles } from "./render.js";
+import { renderFrame, burst, tickParticles, POWERUP_RECTS } from "./render.js";
 import { sfx } from "./audio.js";
 
 const canvas = document.getElementById("game");
@@ -24,8 +24,10 @@ function tryMark(panel, x, y) {
   if (state.screen !== "play") return;
   const hit = hitTestDiff(state.spots, state.found, x, y);
   if (hit >= 0) {
-    markFound(state, hit, now());
+    const res = markFound(state, hit, now());
     sfx.find(state.combo);
+    if (res.feverStarted) sfx.fever();
+    else if (res.chained) sfx.chain(state.chain);
     const s = state.spots[hit];
     state.popup = { text: state.toast.text, sub: state.toast.sub, x: 640, y: 210 };
     burst(state, PANEL.leftX + s.x, PANEL.y + s.y);
@@ -41,6 +43,8 @@ canvas.addEventListener("pointerdown", (e) => {
   const rect = canvas.getBoundingClientRect();
   const mx = (e.clientX - rect.left) * (1280 / rect.width);
   const my = (e.clientY - rect.top) * (720 / rect.height);
+  const chip = POWERUP_RECTS.find((r) => mx >= r.x && mx <= r.x + r.w && my >= r.y && my <= r.y + r.h);
+  if (chip) { if (usePowerUp(state, chip.kind, now())) sfx.powerup(); return; }
   const hit = panelAt(mx, my);
   if (hit) { state.crosshair = hit; tryMark(hit.panel, hit.x, hit.y); }
 });
@@ -56,6 +60,8 @@ window.addEventListener("keydown", (e) => {
   if (["1", "2", "3"].includes(k)) { startLevel(state, Number(k) - 1); return; }
   if (state.screen !== "play") return;
   if (k === "h") { if (requestHint(state, now())) sfx.hint(); return; }
+  const powerKey = { q: "freeze", w: "radar", e: "x2" }[k];
+  if (powerKey) { if (usePowerUp(state, powerKey, now())) sfx.powerup(); return; }
   state.crosshair = state.crosshair || { panel: 0, x: 300, y: 260 };
   const step = e.shiftKey ? 60 : 18, ch = state.crosshair;
   if (k === "arrowleft") ch.x = Math.max(0, ch.x - step);
@@ -73,11 +79,14 @@ function applyCapture(n) {
   if (n === 1) { // cover: 2 found, 3 left, urgent timer, crosshair on a live diff
     startLevel(state, 0);
     state.found = new Set([0, 2]); state.score = 1250; state.secondsLeft = 18;
+    state.combo = 2; state.fever = 100; state.feverUntil = t + 999; // FEVER x2 burning
     state.crosshair = { panel: 1, x: 470, y: 368 };
   } else if (n === 2) { // undersea nearly done: 5 rings, 1 left, combo juice frozen mid-burst
     startLevel(state, 1);
     state.found = new Set([0, 1, 2, 3, 4]); state.score = 2380; state.secondsLeft = 41;
     state.combo = 5;
+    state.fever = 82; state.feverUntil = t + 999; state.chain = 4;
+    state.arcs = [{ a: 0, b: 2, until: t + 999 }, { a: 2, b: 4, until: t + 999 }];
     state.crosshair = { panel: 1, x: 300, y: 474 };
     state.popup = { text: "+200", sub: "COMBO x5", x: 596, y: 214 };
     for (const px of [PANEL.leftX, PANEL.rightX]) {
@@ -92,11 +101,14 @@ function applyCapture(n) {
     state.hintsLeft = 2; state.hintSpot = 2; state.hintUntil = t + 999;
     state.crosshair = { panel: 0, x: 330, y: 300 };
     state.wrongMark = { x: 430, y: 250, panel: 1, until: t + 999 };
-    state.toast = { text: "-3s", sub: "NOT THERE", until: t + 999, good: false };
+    state.toast = { text: "MISS -3s", sub: "NOT THERE", until: t + 999, good: false };
+    state.fever = 64; state.powerups = { freeze: 0, radar: 1, x2: 0 };
+    state.freezeUntil = t + 999; state.x2Until = t + 999; // freeze + x2 running
   } else if (n === 4) { // results over the solved Mars pair
     startLevel(state, 2);
     state.found = new Set([0, 1, 2, 3, 4, 5, 6]);
     state.score = 3420; state.secondsLeft = 47;
+    state.bestChain = 5; state.totalFinds = 18; state.totalWrong = 2; state.totalTimeLeft = 96;
     state.results = [
       { stars: 3, score: 1180 }, { stars: 2, score: 1040 }, { stars: 3, score: 1200 },
     ];
@@ -109,7 +121,7 @@ if (capture >= 1 && capture <= 4) applyCapture(capture);
 function loop() {
   const t = now(), dt = Math.min(0.05, t - last);
   last = t;
-  tickTimer(state, dt);
+  tickTimer(state, dt, t);
   if (!state.capture) tickParticles(state, dt);
   renderFrame(ctx, state, t);
   requestAnimationFrame(loop);
