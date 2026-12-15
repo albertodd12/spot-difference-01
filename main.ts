@@ -1,7 +1,7 @@
 // main.ts — hands Starspot Mission in: copies game/ and screenshots/ to
 // /output (MAKEFUN_OUTPUT_DIR outside the grader) and writes dossier.json
 // with the kit's vendored buildDossier, byte for byte as the gate rebuilds it.
-import { cpSync, existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { buildDossier, type DossierCaps } from './vendor/makefun-game.ts';
@@ -10,6 +10,7 @@ const here = fileURLToPath(new URL('.', import.meta.url));
 const out = process.env.MAKEFUN_OUTPUT_DIR ?? '/output';
 
 mkdirSync(out, { recursive: true });
+for (const child of readdirSync(out)) rmSync(join(out, child), { recursive: true, force: true });
 cpSync(join(here, 'game'), join(out, 'game'), { recursive: true });
 mkdirSync(join(out, 'screenshots'), { recursive: true });
 if (existsSync(join(here, 'screenshots'))) {
