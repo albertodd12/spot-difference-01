@@ -74,23 +74,24 @@ function applyCapture(n) {
     startLevel(state, 0);
     state.found = new Set([0, 2]); state.score = 1250; state.secondsLeft = 18;
     state.crosshair = { panel: 1, x: 470, y: 368 };
-  } else if (n === 2) { // nearly done: 4 rings, 1 left, combo juice frozen mid-burst
-    startLevel(state, 0);
-    state.found = new Set([0, 1, 2, 3]); state.score = 1680; state.secondsLeft = 38;
-    state.combo = 4;
-    state.crosshair = { panel: 0, x: 196, y: 392 };
-    state.popup = { text: "+175", sub: "COMBO x4", x: 596, y: 214 };
+  } else if (n === 2) { // undersea nearly done: 5 rings, 1 left, combo juice frozen mid-burst
+    startLevel(state, 1);
+    state.found = new Set([0, 1, 2, 3, 4]); state.score = 2380; state.secondsLeft = 41;
+    state.combo = 5;
+    state.crosshair = { panel: 1, x: 300, y: 474 };
+    state.popup = { text: "+200", sub: "COMBO x5", x: 596, y: 214 };
     for (const px of [PANEL.leftX, PANEL.rightX]) {
       for (let i = 0; i < 18; i++) {
         const a = (i / 18) * Math.PI * 2, d = 58 + (i % 4) * 17;
-        state.particles.push({ x: px + 522 + Math.cos(a) * d, y: PANEL.y + 64 + Math.sin(a) * d * 0.8, vx: 0, vy: 0, r: 4 + (i % 3), life: 1, color: ["#ffd60a", "#06d6a0", "#57c7e3", "#ff8fa3", "#ffffff"][i % 5] });
+        state.particles.push({ x: px + 176 + Math.cos(a) * d, y: PANEL.y + 140 + Math.sin(a) * d * 0.8, vx: 0, vy: 0, r: 4 + (i % 3), life: 1, color: ["#ffd60a", "#06d6a0", "#57c7e3", "#ff8fa3", "#ffffff"][i % 5] });
       }
     }
-  } else if (n === 3) { // undersea: hint ring on bubbles + wrong toast, diver clear
-    startLevel(state, 1);
-    state.found = new Set([0, 1, 4]); state.score = 2140; state.secondsLeft = 54;
+  } else if (n === 3) { // mars: hint ring on the arrow + wrong toast, city clear
+    startLevel(state, 2);
+    state.found = new Set([0, 1, 4]); state.score = 2860; state.secondsLeft = 63;
     state.hintsLeft = 2; state.hintSpot = 2; state.hintUntil = t + 999;
-    state.wrongMark = { x: 392, y: 238, panel: 1, until: t + 999 };
+    state.crosshair = { panel: 0, x: 330, y: 300 };
+    state.wrongMark = { x: 430, y: 250, panel: 1, until: t + 999 };
     state.toast = { text: "-3s", sub: "NOT THERE", until: t + 999, good: false };
   } else if (n === 4) { // results over the solved Mars pair
     startLevel(state, 2);
